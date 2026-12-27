@@ -131,7 +131,7 @@ function idPanel(){
  if(!pub)return '<p>８LABO IDを確認しています…</p>';
  if(!pub.logged)return `<div class="panel"><h3>８LABO IDで利用できます</h3>８LABO公式アプリでログイン後、こちらに戻ってください。<p><a class="primary" href="${homeURL}#yorimichi">８LABOでログイン</a></p><a class="link" href="${homeURL}register.html">初めての方・本登録はこちら →</a></div>`;
  if(!pub.lab)return `<div class="panel">本人の８LABO IDが紐づいたアカウントでご利用ください。<p><a class="link" href="${homeURL}">公式アプリへ →</a></p></div>`;
- const n=Number(pub.points)||0,id=String(pub.lab).padStart(4,'0');
+ const n=Number(pub.points)||0,id=String(pub.lab).padStart(5,'0');
  let body='';
  if(pub.blocked)body='現在は利用を停止しています。運営にご確認ください。';
  else if(!pub.member){
@@ -143,7 +143,7 @@ function idPanel(){
 }
 function qr(){
  if(!$('#memberQR')||!pub?.member||pub.blocked||!window.qrcode)return;
- const img=qrcode(0,'M');img.addData('8LABO:'+String(pub.lab).padStart(4,'0'));img.make();
+ const img=qrcode(0,'M');img.addData('8LABO:'+String(pub.lab).padStart(5,'0'));img.make();
  const tag=new Image();tag.alt='８LABO IDのQRコード';tag.src=img.createDataURL(7,28);$('#memberQR').appendChild(tag)
 }
 function member(){return '<div class="list">'+heading('MEMBER PASS','会員証')+idPanel()+'</div>'}
