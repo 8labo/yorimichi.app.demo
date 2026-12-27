@@ -180,7 +180,7 @@ async function join(){
  }catch{info.textContent='登録できませんでした。本人情報と通信状態をご確認ください。';button.disabled=false}
 }
 function route(){if(location.hash==='#member'&&page!==2){page=2;render()}const m=location.hash.match(/^#event-([0-9]+)/);if(m)detail(+m[1])}
-render();init();addEventListener('hashchange',route);
+render();route();init();addEventListener('hashchange',route);
 addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
 
 function calendar(){
