@@ -79,6 +79,8 @@ function action(a){
  if(a==='join')return join();
  if(a==='reserve')return confirmReservation();
  if(a==='reserve-confirm')return reserve();
+ if(a==='cancel-reservation')return confirmCancel();
+ if(a==='cancel-confirm')return cancelReservation();
  if(a==='member-register'){modal.close();page=2;render();return;}
  if(a==='back')return detail(current);
  if(a==='company')return pop('企業のご担当者さまへ','社内での周知は無料です。従業員の皆さまが各自で参加費を負担するほか、企業による回数券での全額補助・半額補助を予定しています。');
@@ -100,19 +102,36 @@ main.onsubmit=ev=>{ev.preventDefault();let s=$('textarea').value.trim();if(s){da
 
 const cardIcon='<svg viewBox="0 0 24 24"><path d="M2 5h20v14H2zM2 10h20M6 14h4"/></svg>';
 const level=e=>esc(e.level);
-function bookings(){return heading('MY BOOKINGS','予約')+(!pub?.logged?'<div class="panel">予約の確認には８LABO IDでログインしてください。'+go(2,'会員証へ')+'</div>':events.filter(e=>e.mine).map(e=>'<div class="panel row"><div><b>'+esc(e.title)+'</b><br>'+date(e)+'<br>'+esc(e.mine)+' ／ '+yen(Number(e.mine_fee))+'</div>'+detailButton(e)+'</div>').join('')||'<div class="panel">現在、予約はありません。</div>')+go(1,'イベントをさがす →')}
+function bookings(){return heading('MY BOOKINGS','予約')+(!pub?.logged?'<div class="panel">予約の確認には８LABO IDでログインしてください。'+go(2,'会員証へ')+'</div>':events.filter(e=>e.mine||e.mine_cancelled).map(e=>'<div class="panel row"><div><b>'+esc(e.title)+'</b><br>'+date(e)+'<br>'+esc(e.mine||e.mine_cancelled)+(e.mine?' ／ '+yen(Number(e.mine_fee)):'')+'</div>'+detailButton(e)+'</div>').join('')||'<div class="panel">現在、予約はありません。</div>')+go(1,'イベントをさがす →')}
 function bookingPanel(e){
- if(e.mine)return '<div class="panel"><b>'+esc(e.mine)+'</b><br>申込金額：'+yen(Number(e.mine_fee))+'<br><small>予約の変更・取消は運営へお問い合わせください。</small></div>';
+ if(e.mine)return '<div class="panel"><b>'+esc(e.mine)+'</b><br>申込金額：'+yen(Number(e.mine_fee))+'<br>'+((e.cancel_open&&['予約済み','待機中'].includes(e.mine)&&(e.mine==='待機中'||e.payment_method!=='online'||Number(e.mine_fee)===0))?act('cancel-reservation',e.mine==='待機中'?'キャンセル待ちを取り消す':'予約をキャンセルする','outline'):'<small>オンラインでの取消対象外、または受付終了です。</small>')+'</div>';
  if(!e.booking_open)return '<p>'+ (e.payment_method==='online'&&e.price>0?'オンライン決済の準備中です。':e.door?'事前申込受付は終了しました。当日参加については運営へご確認ください。':'事前申込受付は終了しました。')+'</p>';
  if(!pub?.logged||!pub.member)return '<p>お申し込みには８LABO IDでのログインとよりみち同好会への登録が必要です。</p>'+act('member-register','会員証・利用登録へ');
  if(pub.blocked)return '<p>現在は利用を停止しています。運営へご確認ください。</p>';
  return act('reserve',count(e)>=e.max||e.waiting>0?'キャンセル待ちに申し込む':'事前申込する');
 }
+let cancelling=false,cancelEvent=null;
+function confirmCancel(){
+ const e=findEvent(current);if(!e?.cancel_open||!['予約済み','待機中'].includes(e.mine))return;
+ cancelEvent=e.id;
+ pop('キャンセルの確認','<b>'+esc(e.title)+'</b><p>'+date(e)+'</p><div class="panel">'+(e.mine==='待機中'?'キャンセル待ちを取り消します。支払いは発生しません。':'現地払い・無料の未決済予約を取り消します。支払い済みの金額がないため、返金・振替権利の発行はありません。')+'</div><p>取消後は予約枠が解除されます。</p>'+act('cancel-confirm','キャンセルを確定する')+act('back','戻る','outline')+'<p id="cancelInfo" role="status"></p>');
+}
+async function cancelReservation(){
+ if(cancelling||cancelEvent===null)return;
+ const id=cancelEvent,info=$('#cancelInfo'),button=$('[data-action="cancel-confirm"]');cancelling=true;button.disabled=true;
+ try{
+  const {data:{session}}=await platformClient.auth.getSession();if(!session||session.user.id!==authOwner)throw Error('login');
+  const r=await platformClient.rpc('yorimichi_demo_api',{op:'self_cancel',body:{event:id}});
+  if(r.error)throw r.error;
+  cancelEvent=null;modal.close();page=3;applyFeed(r.data);toast('キャンセルが完了しました');
+ }catch(err){if(info)info.textContent=err.message==='booking closed'?'イベント開始後はキャンセルできません。':'取消を確認できませんでした。再読み込みして予約一覧をご確認ください。';button.disabled=false}
+ finally{cancelling=false}
+}
 let reserving=false,reservationQuote=null;
 function confirmReservation(){
  const e=findEvent(current);if(!e?.booking_open||e.mine||!pub?.member||pub.blocked)return;
  reservationQuote={event:e.id,fee:e.price,payment_method:e.payment_method};
- pop('申込内容の確認','<b>'+esc(e.title)+'</b><p>'+date(e)+'<br>'+esc(e.place)+'</p><div class="panel">参加人数：1名（本人）<br>事前申込料金：'+yen(e.price)+'<br>支払い方法：'+(e.price===0?'支払いなし':'現地現金払い')+'</div><p>'+(count(e)>=e.max||e.waiting>0?'キャンセル待ちとなります。':'空席状況によりキャンセル待ちとなる場合があります。')+'</p><p>予約の変更・取消は運営へお問い合わせください。</p>'+act('reserve-confirm','申込を確定する')+act('back','戻る','outline')+'<p id="reserveInfo" role="status"></p>');
+ pop('申込内容の確認','<b>'+esc(e.title)+'</b><p>'+date(e)+'<br>'+esc(e.place)+'</p><div class="panel">参加人数：1名（本人）<br>事前申込料金：'+yen(e.price)+'<br>支払い方法：'+(e.price===0?'支払いなし':'現地現金払い')+'</div><p>'+(count(e)>=e.max||e.waiting>0?'キャンセル待ちとなります。':'空席状況によりキャンセル待ちとなる場合があります。')+'</p><p>予約後は予約一覧からキャンセルできます。決済後の自己都合キャンセルは返金なし、振替申請は開始3時間前まで・1回限り、30日以内に次回予約する規定です。現地払いで未決済の場合は振替権利は発行されません。</p>'+act('reserve-confirm','申込を確定する')+act('back','戻る','outline')+'<p id="reserveInfo" role="status"></p>');
 }
 async function reserve(){
  if(reserving||!reservationQuote)return;
