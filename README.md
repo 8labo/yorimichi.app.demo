@@ -1,23 +1,12 @@
-# よりみち同好会 ｜ 運営画面付きデモ
+# よりみち同好会
 
-このリポジトリは動作確認用です。公開版には自動反映しません。
+８LABO公式アプリのデモと同じ GitHub Pages オリジン・同じ Supabase プロジェクトで利用します。公開版への自動反映はありません。管理画面は公式アプリの「管理 → よりみち同好会 管理」に移しました。旧 admin/ は移動用です。
 
-- [管理画面](https://8labo.github.io/yorimichi.app.demo/admin/)
-- [一般画面](https://8labo.github.io/yorimichi.app.demo/)
+会員証を開き、８LABO ID でログインした本人が利用登録を選ぶと、８LABOの人物IDとよりみち専用の登録情報が結びつきます。対象は18歳以上で高校生を除きます。固定会員番号、端末ローカルの管理者登録、BizFit会員の自動移行は使いません。管理画面から予約追加・受付を行い、本人の予約一覧およびスタンプに反映します。QRは番号の入力補助であり本人確認の代替にはしません。
 
-## 操作
+公開中のイベントとお知らせは匿名でも閲覧可能です。予約の自己申込・実決済・外部への通知は未開放です。お気に入り等はブラウザ別・アカウント別に保持します。稼働中のサービスの登録情報と混ざらないよう、共通基盤上の専用スキーマへ保存します。既存の端末内で作成したデータは自動送信しません。
 
-1. 管理画面の初回起動時に英数字など3〜30文字のスタッフIDと、12文字以上の専用パスワードを決めます。他のサービスのパスワードを流用しないでください。
-2. イベント管理で公開状態、日時、料金、定員、保険などを設定します。複製は下書きから始まり、予約・経費は引き継ぎません。予約公開は日本時間で、一般画面の読み込み時に判定します。
-3. 予約管理で対象を選び、予約を追加します。定員を超える場合は待機になります。空きが出たら先頭から手動で繰り上げます。一般画面の会員番号は YM000001 に固定しています。
-4. 当日受付で予約者を確認し、受付すると1スタンプがつきます。対応ブラウザではカメラでQRコードを読み込み、番号を確認してから受付を確定できます。非対応時は番号入力または名簿を使ってください。
-5. 売上管理で経費を入力できます。予約額・手数料は見込みで、Squareの実入金や返金には連動しません。CSVは予約管理・売上管理からダウンロードできます。
-6. スタッフ管理で同じブラウザ用のアカウントを追加します。運営管理者は日常の運営業務、当日スタッフは担当1件の受付のみ。スマホは上部メニューを横にスクロールしてください。
-
-## 保存と利用範囲
-
-専用サーバーに接続しないブラウザ内の操作確認用です。各ブラウザで独立して初期設定が可能です。ブラウザの保存領域を消すと復元できません。既存の別サービスの認証情報や個人情報は入力しないでください。
-
-管理記録は端末内で暗号化し、同じ端末・同じブラウザで一般画面に必要な日程・集計値・掲載予定・固定会員の状態などは平文で保存します。スタッフの権限は画面上の動作確認に限られます。GitHub Pagesの同一オリジン内での完全な情報分離、サーバー側のアクセス制御はありません。
-
-実予約・課金・通知送信は停止中です。全端末への公開、スタッフの実運用には、認証・権限のサーバー側検証、共有DB、二重決済防止、受付証の個別発行と失効の実装が必要です。初期データと固定会員証は本番へ移行しないでください。
+QR Code Generator for JavaScript v1.4.4, Copyright (c) 2009 Kazuhiko Arase. MIT License.
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.

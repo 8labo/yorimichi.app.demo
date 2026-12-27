@@ -8,16 +8,12 @@ const icons=[
 'M4 12h16m-6-6 6 6-6 6','M6 6l12 12M6 18L18 6'];
 const icon=i=>'<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+icons[i]+'"/></svg>';
 const $=s=>document.querySelector(s), main=$('main'), modal=$('dialog');
-const pub=JSON.parse(localStorage.getItem(publication)||'null');
-if(pub)events.splice(0,events.length,...pub.list.filter(e=>e.state==='公開'||Date.parse(e.release+'+09:00')<=Date.now()));
-events.sort((a,b)=>(a.iso+a.time).localeCompare(b.iso+b.time));
+let pub=null;
 const findEvent=id=>events.find(e=>e.id===id);
 let month=events[0]?.iso.slice(0,7)||'2027-04';
-addEventListener('storage',e=>{if(e.key===publication)location.reload()});
-const key='yorimichi.v5';
+let key='yorimichi.v6.guest';
 const fresh=()=>({r:{},walk:[],credit:0,likes:[],votes:[],ideas:[],visited:[]});
 let data=fresh(),page=0,cat=-1,when='全日程',q='',timer;
-try{data=JSON.parse(localStorage.getItem(key))||fresh()}catch{}
 function save(){
  try{localStorage.setItem(key,JSON.stringify(data))}
  catch{$('#save').textContent=' この環境では画面を閉じるとデータが消えます。'}
@@ -47,8 +43,8 @@ const upcoming=()=>events.filter(e=>data.r[e.id]&&data.r[e.id]!=='参加済み')
 const reservations=()=>upcoming().map(e=>`<div class="panel row"><div><b class="link">${data.r[e.id]}　${stamp(e)}</b><h3>${esc(e.title)}</h3><small>${e.time} · ${esc(e.place)}</small></div>${detailButton(e)}</div>`).join('');
 function home(){
  return `<div class="hero"><div class="copy"><div class="eyebrow">MATSUYAMA, EHIME</div><h1>よりみちが、<br>日常をおもしろくする。</h1><p>仕事帰りや休日に、松山で楽しむ大人の活動。<br>ひとりでも、初めてでも、好きな回だけ。</p>${go(1,'イベントをさがす　'+icon(5),'primary')}</div>
- ${photo(events[0]||{c:0})}${events.length?detailButton(events[0]).replace('class="link"','class="feature"').replace('詳細を見る',esc(events[0].title)):''}</div></div>
- ${(pub?.notices||[]).map(s=>'<div class="panel">'+esc(s)+'</div>').join('')}
+ ${photo(events[0]||{c:0})}${events.length?detailButton(events[0]).replace('class="link"','class="feature"').replace('詳細を見る',()=>esc(events[0].title)):''}</div></div>
+ ${failed?'<p class="note">イベントを読み込めませんでした。時間をおいて再読み込みしてください。</p>':''} ${(pub?.notices||[]).map(s=>'<div class="panel">'+esc(s)+'</div>').join('')}
  <p class="panel"><b>通常イベント<br>事前決済 1,000円　／　当日 1,500円</b><br><small>事前決済は前日23:59まで。当日は空席がある場合のみ。料金は企画によって異なります。</small></p><div class="row head"><div><div class="eyebrow">EVENTS</div><h2>今度のよりみち</h2></div>${go(1,'すべて見る →')}</div>
  ${grid(events.slice(0,3))}${more()}<div class="panel band"><div><h3>次は、何をやってみたい？</h3>気になる企画に一票。開催の候補を一緒に選びましょう。</div>${go(5,'企画を見る →','outline')}</div><button class="link" data-action="company">企業の方へ　社内でのご案内・法人利用について →</button>`
 }
@@ -64,11 +60,11 @@ function vote(){return '<div class="list">'+heading('WISH LIST','やってみた
  let on=data.votes.includes(i),total=n+Number(on);
  return `<div class="panel row"><div><h3>${name}</h3><small>${total}人が希望 · ${total>=12?'日程調整へ':'あと'+(12-total)+'人'}</small></div><button data-vote="${i}" aria-pressed="${on}" class="${on?'primary':'soft'}">${on?'✓ 投票済み':'＋ 一票'}</button></div>`
 }).join('')+`<form class="panel"><h3>新しい企画を提案</h3><textarea aria-label="企画の提案" maxlength="80" required placeholder="例　水曜日の夜に卓球をしたい"></textarea><button class="primary">この端末に保存</button><p class="small">個人用のメモです。</p>${data.ideas.map(x=>'<p style="overflow-wrap:anywhere">'+esc(x)+'</p>').join('')}</form></div>`}
-function my(){return heading('MY PAGE','マイページ')+'<h2>保存したイベント</h2>'+grid(events.filter(e=>data.likes.includes(e.id)))+(data.likes.length?'':'ハートを押すと、ここに保存されます。')+'<div class="panel">'+go(5,'気になる企画')+'　'+act('company','法人利用案内','link')+'</div>'}
+function my(){return heading('MY PAGE','マイページ')+idPanel()+'<h2>保存したイベント</h2>'+grid(events.filter(e=>data.likes.includes(e.id)))+(data.likes.length?'':'ハートを押すと、ここに保存されます。')+'<div class="panel">'+go(5,'気になる企画')+'　'+act('company','法人利用案内','link')+'</div>'}
 function render(){
  $('nav').innerHTML=['ホーム','さがす','会員証','予約','マイページ'].map((s,i)=>go(i,i===2?cardIcon+s:icon(i)+s,page===i?'active':'')).join('');
  main.innerHTML=[home,search,member,bookings,my,vote][page]();
- if(page===1)results();
+ if(page===1)results();qr();
 }
 
 let current=0,day=0;
@@ -79,6 +75,7 @@ function pop(title,body,cover=''){
 }
 function action(a){
  if(a==='close')return modal.close();
+ if(a==='join')return join();
  if(a==='back')return detail(current);
  if(a==='company')return pop('企業のご担当者さまへ','社内での周知は無料です。従業員の皆さまが各自で参加費を負担するほか、企業による回数券での全額補助・半額補助を予定しています。');
  return extra(a);
@@ -86,7 +83,7 @@ function action(a){
 document.addEventListener('click',ev=>{
  const btn=ev.target.closest('button');if(!btn)return;
  const d=btn.dataset;
- if('go'in d){modal.close();page=+d.go;day=0;cat=-1;q='';when='全日程';render();scrollTo(0,0)}
+ if('go'in d){if(location.hash)history.replaceState(null,'',location.pathname);modal.close();page=+d.go;day=0;cat=-1;q='';when='全日程';render();scrollTo(0,0)}
  if('cat'in d){page=1;day=0;cat=+d.cat;render();scrollTo(0,0)}
  if('open'in d)detail(+d.open);
  if('action'in d)action(d.action);
@@ -127,10 +124,65 @@ function extra(a){
 function more(){
 return '<h2 class="head">カテゴリーからさがす</h2><div class="filters">'+cats.map((x,i)=>'<button data-cat="'+i+'">'+x+'</button>').join('')+'</div><h2 class="head">活動のイメージ</h2><div class="grid">'+[1,2,3].map(i=>'<article class="card">'+photo({c:i})+'</div><div class="body"><h3>'+['','海沿いを歩く朝','深呼吸から始める週末','一杯ずつ、飲み比べ'][i]+'</h3>'+act('report'+i,'もっと読む →','link')+'</div></article>').join('')+'</div><details class="panel"><summary>初めての方へ</summary>18歳以上（高校生を除く）が対象です。入会金・年会費は無料。撮影や連絡先交換には相手の同意が必要です。営業・勧誘は禁止しています。</details>'
 }
-function member(){
- const n=pub?.points??1;
- return `<div class="list">${heading('MEMBER PASS','会員証')}<div class="panel pass"><b>よりみち同好会</b><img alt="会員番号" src="./assets/member.png">YM000001</div><div class="panel"><div class="row"><h3>よりみちスタンプ</h3><b>${n} 個</b></div><div class="dots">${Array.from({length:10},(_,i)=>'<span class="'+(i<n?'filled':'')+'">'+(i<n?'✓':i+1)+'</span>').join('')}</div>10個で${yen(pub?.benefit??1000)}分の特典</div></div>`
+const homeURL='https://8labo.github.io/8labo.app.demo/';
+let platformClient,authOwner='',failed=false;
+function idPanel(){
+ if(failed)return '<div class="panel">接続できませんでした。<button class="link" onclick="location.reload()">再読み込み</button></div>';
+ if(!pub)return '<p>８LABO IDを確認しています…</p>';
+ if(!pub.logged)return `<div class="panel"><h3>８LABO IDで利用できます</h3>８LABO公式アプリでログイン後、こちらに戻ってください。<p><a class="primary" href="${homeURL}#yorimichi">８LABOでログイン</a></p><a class="link" href="${homeURL}register.html">初めての方・本登録はこちら →</a></div>`;
+ if(!pub.lab)return `<div class="panel">本人の８LABO IDが紐づいたアカウントでご利用ください。<p><a class="link" href="${homeURL}">公式アプリへ →</a></p></div>`;
+ const n=Number(pub.points)||0,id=String(pub.lab).padStart(4,'0');
+ let body='';
+ if(pub.blocked)body='現在は利用を停止しています。運営にご確認ください。';
+ else if(!pub.member){
+  body=pub.eligible?`<p>年会費・入会金は無料です。登録すると共通IDとお名前がよりみちの運営管理に紐づきます。ほかのサービスの登録内容は変わりません。</p><label><input type="checkbox" id="confirmJoin"> 18歳以上で高校生ではなく、本人のIDで登録します。</label><p>${act('join','よりみち同好会に登録する')}</p><small id="joinInfo" role="status"></small>`:'18歳以上（高校生を除く）が対象です。生年月日が未登録の場合は８LABOにご確認ください。'
+ }else{
+  body=`<b>よりみち同好会　登録済み</b><div id="memberQR"></div><div class="row"><h3>よりみちスタンプ</h3><b>${n} 個</b></div><div class="dots">${Array.from({length:10},(_,i)=>'<span class="'+(i<n?'filled':'')+'">'+(i<n?'✓':i+1)+'</span>').join('')}</div>10個で${yen(Number(pub.benefit))}分の特典`
+ }
+ return `<div class="panel pass"><h2>８LABO ID　${esc(id)}</h2>${body}</div><a class="link" href="${homeURL}mypage.html">８LABO マイページへ →</a>`
 }
+function qr(){
+ if(!$('#memberQR')||!pub?.member||pub.blocked||!window.qrcode)return;
+ const img=qrcode(0,'M');img.addData('8LABO:'+String(pub.lab).padStart(4,'0'));img.make();
+ const tag=new Image();tag.alt='８LABO IDのQRコード';tag.src=img.createDataURL(7,28);$('#memberQR').appendChild(tag)
+}
+function member(){return '<div class="list">'+heading('MEMBER PASS','会員証')+idPanel()+'</div>'}
+function applyFeed(feed){
+ pub=feed;
+ events.splice(0,events.length,...feed.list.map(e=>({
+ ...e,iso:String(e.iso),time:String(e.time),id:Number(e.id),kind:Number(e.kind),c:Number(e.c),price:Number(e.price),min:Number(e.min),max:Number(e.max),guests:Number(e.guests),n:Number(e.n)
+ })).filter(e=>/^\d{4}-\d\d-\d\d$/.test(e.iso)&&/^\d\d:\d\d–\d\d:\d\d$/.test(e.time)&&cats[e.kind]).sort((a,b)=>(a.iso+a.time).localeCompare(b.iso+b.time)));
+ month=events[0]?.iso.slice(0,7)||month;
+ render();route()
+}
+async function init(){
+ try{
+  if(!window.supabase)throw Error();
+  platformClient=window.supabase.createClient(platform.supabaseUrl,platform.supabasePublishableKey);
+  const {data:{session}}=await platformClient.auth.getSession();authOwner=session?.user.id||'';
+  platformClient.auth.onAuthStateChange((ev,s)=>{if((s?.user.id||'')!==authOwner)location.reload()});
+  key='yorimichi.v6.'+(authOwner||'guest');
+  try{data=JSON.parse(localStorage.getItem(key))||fresh()}catch{}
+  const r=await platformClient.rpc('yorimichi_demo_api',{op:'feed'});
+  if(r.error)throw r.error;
+  applyFeed(r.data)
+ }catch{failed=true;render()}
+}
+async function join(){
+ const box=$('#confirmJoin'),info=$('#joinInfo'),button=$('[data-action="join"]');
+ if(!box?.checked){if(info)info.textContent='登録条件をご確認ください。';return}
+ button.disabled=true;
+ try{
+  const {data:{session}}=await platformClient.auth.getSession();if(session?.user.id!==authOwner)throw Error();
+  const r=await platformClient.rpc('yorimichi_demo_api',{op:'join',body:{confirmed:true}});
+  if(r.error)throw r.error;
+  applyFeed(r.data);toast('８LABO IDで登録しました')
+ }catch{info.textContent='登録できませんでした。本人情報と通信状態をご確認ください。';button.disabled=false}
+}
+function route(){if(location.hash==='#member'&&page!==2){page=2;render()}const m=location.hash.match(/^#event-([0-9]+)/);if(m)detail(+m[1])}
+render();init();addEventListener('hashchange',route);
+addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
+
 function calendar(){
  const [y,m]=month.split('-').map(Number);
  function shift(n){let t=new Date(y,m-1+n,1);return t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')}
@@ -139,6 +191,4 @@ function calendar(){
  return events.some(e=>e.iso===iso&&(cat<0||cat===e.kind))?'<button data-day="'+iso+'" aria-pressed="'+(day===iso)+'">'+(j+1)+'</button>':'<span>'+(j+1)+'</span>'
  }).join('')}</div><button class="link" data-day="">${day?'日付を解除':'全日程'}</button></div>`
 }
-function route(){const m=location.hash.match(/^#event-([0-9]+)/);if(m)detail(+m[1])}
-render();route();addEventListener('hashchange',route);
 if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol))navigator.serviceWorker.register('./sw.js').catch(()=>toast('オフライン機能を利用できません'));
