@@ -24,7 +24,8 @@ const count=e=>e.n+Number(['予約済み','参加済み'].includes(data.r[e.id])
 const atDoor=e=>Number(data.walk.includes(e.id));
 const paid=e=>count(e)-atDoor(e);
 const dayOK=e=>e.c!==3 && !data.r[e.id] && paid(e)>=e.min && count(e)<e.max;
-const fees=e=>e.price===0?'無料':e.payment_method==='online'?'事前オンライン決済 '+yen(e.price):'現地現金払い '+yen(e.price)+(e.door?' ／ 当日申込 '+yen(e.price+500):'');
+const fees=e=>'事前申込 '+(e.price===0?'無料':yen(e.price))+' ／ 当日申込 '+(e.door?yen(e.price+500):'不可');
+const paymentLabel=e=>e.price===0&&!e.door?'支払いなし':e.payment_method==='online'?'事前申込：オンライン決済（準備中）'+(e.door?' ／ 当日申込：現地払い':''):'現地現金払い';
 const stamp=e=>e.iso.replace(/^(\d+)-(\d+)-(\d+)$/,(_,y,m,d)=>y+'年'+Number(m)+'月'+Number(d)+'日')+'（'+'日月火水木金土'[new Date(e.iso+'T12:00').getDay()]+'）';
 const date=e=>stamp(e)+' '+e.time;
 const yen=n=>'¥'+n.toLocaleString('ja-JP');
@@ -36,7 +37,7 @@ const detailButton=e=>'<button class="link" data-open="'+e.id+'">詳細を見る
 function card(e){
  let liked=data.likes.includes(e.id);
  return `<article class="card"><button class="fav ${liked?'selected':''}" aria-label="${esc(e.title)}を保存" aria-pressed="${liked}" data-like="${e.id}">${icon(2)}</button><button class="full" data-open="${e.id}">${photo(e)}<span class="badge">${status(e)}</span></div>
- <span class="body"><span class="link">${date(e)}</span><span style="font-size:18px">${esc(e.title)}</span><span class="small">${esc(e.place)} · ${cats[e.kind]}</span><span class="row price"><span><b style="font-size:14px">${fees(e)}</b><br><small>残り ${e.max-count(e)}席 · 運動強度 ${level(e)}</small></span>${icon(5)}</span></span></button></article>`
+ <span class="body"><span class="link">${date(e)}</span><span style="font-size:18px">${esc(e.title)}</span><span class="small">${esc(e.place)} · ${cats[e.kind]}</span><span class="row price"><span><b style="font-size:14px">${fees(e)}</b><br><small>支払い方法：${paymentLabel(e)}</small><br><small>残り ${e.max-count(e)}席 · 運動強度 ${level(e)}</small></span>${icon(5)}</span></span></button></article>`
 }
 const grid=arr=>'<div class="grid">'+arr.map(card).join('')+'</div>';
 const upcoming=()=>events.filter(e=>data.r[e.id]&&data.r[e.id]!=='参加済み');
@@ -45,7 +46,7 @@ function home(){
  return `<div class="hero"><div class="copy"><div class="eyebrow">MATSUYAMA, EHIME</div><h1>よりみちが、<br>日常をおもしろくする。</h1><p>仕事帰りや休日に、松山で楽しむ大人の活動。<br>ひとりでも、初めてでも、好きな回だけ。</p>${go(1,'イベントをさがす　'+icon(5),'primary')}</div>
  ${photo(events[0]||{c:0})}${events.length?detailButton(events[0]).replace('class="link"','class="feature"').replace('詳細を見る',()=>esc(events[0].title)):''}</div></div>
  ${failed?'<p class="note">イベントを読み込めませんでした。時間をおいて再読み込みしてください。</p>':''} ${(pub?.notices||[]).map(s=>'<div class="panel">'+esc(s)+'</div>').join('')}
- <p class="panel"><b>通常イベント<br>${pub?.payment_method==='online'?'事前オンライン決済（準備中）':'現地現金払い'}</b><br><small>支払い方法・料金はイベント詳細をご確認ください。事前予約は前日23:59まで。当日申込は対象イベントに空席がある場合のみ。</small></p><div class="row head"><div><div class="eyebrow">EVENTS</div><h2>今度のよりみち</h2></div>${go(1,'すべて見る →')}</div>
+ <p class="panel"><b>通常イベントの参加料金</b><br>事前申込 1,000円 ／ 当日申込 1,500円<br><small>※料金はイベントにより異なります。</small><br><b>支払い方法</b><br>${pub?.payment_method==='online'?'事前オンライン決済（準備中）':'現地現金払い'}<br><small>イベントごとの支払い方法は詳細をご確認ください。事前申込は前日23:59まで。当日申込は対象イベントに空席がある場合のみ。</small></p><div class="row head"><div><div class="eyebrow">EVENTS</div><h2>今度のよりみち</h2></div>${go(1,'すべて見る →')}</div>
  ${grid(events.slice(0,3))}${more()}<div class="panel band"><div><h3>次は、何をやってみたい？</h3>気になる企画に一票。開催の候補を一緒に選びましょう。</div>${go(5,'企画を見る →','outline')}</div><button class="link" data-action="company">企業の方へ　社内でのご案内・法人利用について →</button>`
 }
 function search(){
@@ -99,7 +100,7 @@ const level=e=>esc(e.level);
 function bookings(){return heading('MY BOOKINGS','予約')+events.filter(e=>e.mine).map(e=>'<div class="panel">'+esc(e.title)+'　'+esc(e.mine)+'</div>').join('')+'<div class="panel">現在、予約受付開始前です。お気に入りに保存したイベントはマイページで確認できます。</div>'+go(1,'イベントをさがす →')}
 function detail(id){
  const e=findEvent(id);if(!e)return;current=id;
- pop(esc(e.title),'<b class="link">'+date(e)+'</b><br>'+esc(e.place)+'<div class="tags"><span>一人参加歓迎</span><span>初心者歓迎</span><span>運動強度 '+level(e)+'</span></div>'+esc(e.desc)+'<p>持ち物　'+esc(e.items)+'</p><b>'+status(e)+'　残り'+(e.max-count(e))+'席</b><progress max="'+e.max+'" value="'+count(e)+'"></progress>定員 '+e.max+'人 ／ 最少 '+e.min+'人<br>'+fees(e)+(e.price>0&&e.payment_method!=='online'?'<p>事前予約の参加費はイベント当日、受付で現金にてお支払いください。</p>':e.price>0?'<p>オンライン決済は準備中です。</p>':'')+'<br>同伴上限 '+e.guests+'人 ／ 保険 '+esc(e.insurance)+'<p>現在、予約受付開始前です。</p><div class="filters">'+act('share','共有','')+act('invite','友達を招待','')+act('ics','予定に追加','')+'</div>',photo(e)+'</div>')
+ pop(esc(e.title),'<b class="link">'+date(e)+'</b><br>'+esc(e.place)+'<div class="tags"><span>一人参加歓迎</span><span>初心者歓迎</span><span>運動強度 '+level(e)+'</span></div>'+esc(e.desc)+'<p>持ち物　'+esc(e.items)+'</p><b>'+status(e)+'　残り'+(e.max-count(e))+'席</b><progress max="'+e.max+'" value="'+count(e)+'"></progress>定員 '+e.max+'人 ／ 最少 '+e.min+'人<br>'+'<div class="panel"><b>参加料金</b><br>事前申込：'+(e.price===0?'無料':yen(e.price))+'<br>当日申込：'+(e.door?yen(e.price+500):'不可')+'<hr><b>支払い方法</b><br>'+paymentLabel(e)+(e.payment_method!=='online'&&(e.price>0||e.door)?'<p class="small">事前申込の場合も、イベント当日に受付で現金にてお支払いください。</p>':e.payment_method==='online'&&e.price>0?'<p class="small">オンライン決済は準備中です。</p>':'')+'</div>'+'<br>同伴上限 '+e.guests+'人 ／ 保険 '+esc(e.insurance)+'<p>現在、予約受付開始前です。</p><div class="filters">'+act('share','共有','')+act('invite','友達を招待','')+act('ics','予定に追加','')+'</div>',photo(e)+'</div>')
 }
 const evURL=(e,invite)=>location.href.split(/[?#]/)[0]+'#event-'+e.id+(invite?'-invite':'');
 function download(name,type,body){
