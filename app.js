@@ -44,7 +44,7 @@ const upcoming=()=>events.filter(e=>data.r[e.id]&&data.r[e.id]!=='参加済み')
 const reservations=()=>upcoming().map(e=>`<div class="panel row"><div><b class="link">${data.r[e.id]}　${stamp(e)}</b><h3>${esc(e.title)}</h3><small>${e.time} · ${esc(e.place)}</small></div>${detailButton(e)}</div>`).join('');
 function home(){
  return `<div class="hero"><div class="copy"><div class="eyebrow">MATSUYAMA, EHIME</div><h1>よりみちが、<br>日常をおもしろくする。</h1><p>仕事帰りや休日に、松山で楽しむ大人の活動。<br>ひとりでも、初めてでも、好きな回だけ。</p>${go(1,'イベントをさがす　'+icon(5),'primary')}</div>
- ${photo(events[0]||{c:0})}${events.length?detailButton(events[0]).replace('class="link"','class="feature"').replace('詳細を見る',()=>esc(events[0].title)):''}</div></div>
+ ${photo({c:0})}</div></div>
  ${failed?'<p class="note">イベントを読み込めませんでした。時間をおいて再読み込みしてください。</p>':''} ${(pub?.notices||[]).map(s=>'<div class="panel">'+esc(s)+'</div>').join('')}
  <p class="panel"><b>通常イベントの参加料金</b><br>事前申込 1,000円 ／ 当日申込 1,500円<br><small>※料金はイベントにより異なります。</small><br><b>支払い方法</b><br>${pub?.payment_method==='online'?'事前オンライン決済（準備中）':'現地現金払い'}<br><small>イベントごとの支払い方法は詳細をご確認ください。事前申込は前日23:59まで。当日申込は対象イベントに空席がある場合のみ。</small></p><div class="row head"><div><div class="eyebrow">EVENTS</div><h2>今度のよりみち</h2></div>${go(1,'すべて見る →')}</div>
  ${grid(events.slice(0,3))}${more()}<div class="panel band"><div><h3>次は、何をやってみたい？</h3>気になる企画に一票。開催の候補を一緒に選びましょう。</div>${go(5,'企画を見る →','outline')}</div><button class="link" data-action="company">企業の方へ　社内でのご案内・法人利用について →</button>`
