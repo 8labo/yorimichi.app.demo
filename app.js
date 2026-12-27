@@ -25,7 +25,7 @@ const atDoor=e=>Number(data.walk.includes(e.id));
 const paid=e=>count(e)-atDoor(e);
 const dayOK=e=>e.c!==3 && !data.r[e.id] && paid(e)>=e.min && count(e)<e.max;
 const fees=e=>'事前申込 '+(e.price===0?'無料':yen(e.price))+' ／ 当日申込 '+(e.door?yen(e.price+500):'不可');
-const paymentLabel=e=>e.price===0&&!e.door?'支払いなし':e.payment_method==='online'?'事前申込：オンライン決済（準備中）'+(e.door?' ／ 当日申込：現地払い':''):'現地現金払い';
+const paymentLabel=e=>e.price===0&&!e.door?'支払いなし':e.payment_method==='online'?'オンライン決済（準備中）':'現地現金払い';
 const stamp=e=>e.iso.replace(/^(\d+)-(\d+)-(\d+)$/,(_,y,m,d)=>y+'年'+Number(m)+'月'+Number(d)+'日')+'（'+'日月火水木金土'[new Date(e.iso+'T12:00').getDay()]+'）';
 const date=e=>stamp(e)+' '+e.time;
 const yen=n=>'¥'+n.toLocaleString('ja-JP');
