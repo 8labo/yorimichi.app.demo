@@ -20,7 +20,7 @@ function save(){
 }
 function toast(s){$('#toast').textContent=s;clearTimeout(timer);timer=setTimeout(()=>$('#toast').textContent='',2700)}
 const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
-const count=e=>e.n+Number(['予約済み','参加済み'].includes(data.r[e.id]));
+const count=e=>e.n;
 const atDoor=e=>Number(data.walk.includes(e.id));
 const paid=e=>count(e)-atDoor(e);
 const dayOK=e=>e.c!==3 && !data.r[e.id] && paid(e)>=e.min && count(e)<e.max;
@@ -77,6 +77,9 @@ function pop(title,body,cover=''){
 function action(a){
  if(a==='close')return modal.close();
  if(a==='join')return join();
+ if(a==='reserve')return confirmReservation();
+ if(a==='reserve-confirm')return reserve();
+ if(a==='member-register'){modal.close();page=2;render();return;}
  if(a==='back')return detail(current);
  if(a==='company')return pop('企業のご担当者さまへ','社内での周知は無料です。従業員の皆さまが各自で参加費を負担するほか、企業による回数券での全額補助・半額補助を予定しています。');
  return extra(a);
@@ -97,10 +100,35 @@ main.onsubmit=ev=>{ev.preventDefault();let s=$('textarea').value.trim();if(s){da
 
 const cardIcon='<svg viewBox="0 0 24 24"><path d="M2 5h20v14H2zM2 10h20M6 14h4"/></svg>';
 const level=e=>esc(e.level);
-function bookings(){return heading('MY BOOKINGS','予約')+events.filter(e=>e.mine).map(e=>'<div class="panel">'+esc(e.title)+'　'+esc(e.mine)+'</div>').join('')+'<div class="panel">現在、予約受付開始前です。お気に入りに保存したイベントはマイページで確認できます。</div>'+go(1,'イベントをさがす →')}
+function bookings(){return heading('MY BOOKINGS','予約')+(!pub?.logged?'<div class="panel">予約の確認には８LABO IDでログインしてください。'+go(2,'会員証へ')+'</div>':events.filter(e=>e.mine).map(e=>'<div class="panel row"><div><b>'+esc(e.title)+'</b><br>'+date(e)+'<br>'+esc(e.mine)+' ／ '+yen(Number(e.mine_fee))+'</div>'+detailButton(e)+'</div>').join('')||'<div class="panel">現在、予約はありません。</div>')+go(1,'イベントをさがす →')}
+function bookingPanel(e){
+ if(e.mine)return '<div class="panel"><b>'+esc(e.mine)+'</b><br>申込金額：'+yen(Number(e.mine_fee))+'<br><small>予約の変更・取消は運営へお問い合わせください。</small></div>';
+ if(!e.booking_open)return '<p>'+ (e.payment_method==='online'&&e.price>0?'オンライン決済の準備中です。':e.door?'事前申込受付は終了しました。当日参加については運営へご確認ください。':'事前申込受付は終了しました。')+'</p>';
+ if(!pub?.logged||!pub.member)return '<p>お申し込みには８LABO IDでのログインとよりみち同好会への登録が必要です。</p>'+act('member-register','会員証・利用登録へ');
+ if(pub.blocked)return '<p>現在は利用を停止しています。運営へご確認ください。</p>';
+ return act('reserve',count(e)>=e.max||e.waiting>0?'キャンセル待ちに申し込む':'事前申込する');
+}
+let reserving=false,reservationQuote=null;
+function confirmReservation(){
+ const e=findEvent(current);if(!e?.booking_open||e.mine||!pub?.member||pub.blocked)return;
+ reservationQuote={event:e.id,fee:e.price,payment_method:e.payment_method};
+ pop('申込内容の確認','<b>'+esc(e.title)+'</b><p>'+date(e)+'<br>'+esc(e.place)+'</p><div class="panel">参加人数：1名（本人）<br>事前申込料金：'+yen(e.price)+'<br>支払い方法：'+(e.price===0?'支払いなし':'現地現金払い')+'</div><p>'+(count(e)>=e.max||e.waiting>0?'キャンセル待ちとなります。':'空席状況によりキャンセル待ちとなる場合があります。')+'</p><p>予約の変更・取消は運営へお問い合わせください。</p>'+act('reserve-confirm','申込を確定する')+act('back','戻る','outline')+'<p id="reserveInfo" role="status"></p>');
+}
+async function reserve(){
+ if(reserving||!reservationQuote)return;
+ const info=$('#reserveInfo'),button=$('[data-action="reserve-confirm"]');reserving=true;button.disabled=true;
+ try{
+  const {data:{session}}=await platformClient.auth.getSession();if(!session||session.user.id!==authOwner)throw Error('login');
+  const r=await platformClient.rpc('yorimichi_demo_api',{op:'reserve',body:reservationQuote});
+  if(r.error)throw r.error;
+  const id=reservationQuote.event;reservationQuote=null;applyFeed(r.data);detail(id);
+  toast(findEvent(id)?.mine==='待機中'?'キャンセル待ちに登録しました':'予約が確定しました');
+ }catch(err){if(info)info.textContent=err.message==='price changed'?'料金または支払い方法が変更されました。再読み込みしてください。':err.message==='booking closed'?'受付期間が終了しました。':err.message==='contact office'?'取消済みの予約については運営へお問い合わせください。':'申込を確認できませんでした。再読み込みして予約一覧をご確認ください。';button.disabled=false}
+ finally{reserving=false}
+}
 function detail(id){
  const e=findEvent(id);if(!e)return;current=id;
- pop(esc(e.title),'<b class="link">'+date(e)+'</b><br>'+esc(e.place)+'<div class="tags"><span>一人参加歓迎</span><span>初心者歓迎</span><span>運動強度 '+level(e)+'</span></div>'+esc(e.desc)+'<p>持ち物　'+esc(e.items)+'</p><b>'+status(e)+'　残り'+(e.max-count(e))+'席</b><progress max="'+e.max+'" value="'+count(e)+'"></progress>定員 '+e.max+'人 ／ 最少 '+e.min+'人<br>'+'<div class="panel"><b>参加料金</b><br>事前申込：'+(e.price===0?'無料':yen(e.price))+'<br>当日申込：'+(e.door?yen(e.price+500):'不可')+'<hr><b>支払い方法</b><br>'+paymentLabel(e)+(e.payment_method!=='online'&&(e.price>0||e.door)?'<p class="small">事前申込の場合も、イベント当日に受付で現金にてお支払いください。</p>':e.payment_method==='online'&&e.price>0?'<p class="small">オンライン決済は準備中です。</p>':'')+'</div>'+'<br>同伴上限 '+e.guests+'人 ／ 保険 '+esc(e.insurance)+'<p>現在、予約受付開始前です。</p><div class="filters">'+act('share','共有','')+act('invite','友達を招待','')+act('ics','予定に追加','')+'</div>',photo(e)+'</div>')
+ pop(esc(e.title),'<b class="link">'+date(e)+'</b><br>'+esc(e.place)+'<div class="tags"><span>一人参加歓迎</span><span>初心者歓迎</span><span>運動強度 '+level(e)+'</span></div>'+esc(e.desc)+'<p>持ち物　'+esc(e.items)+'</p><b>'+status(e)+'　残り'+(e.max-count(e))+'席</b><progress max="'+e.max+'" value="'+count(e)+'"></progress>定員 '+e.max+'人 ／ 最少 '+e.min+'人<br>'+'<div class="panel"><b>参加料金</b><br>事前申込：'+(e.price===0?'無料':yen(e.price))+'<br>当日申込：'+(e.door?yen(e.price+500):'不可')+'<hr><b>支払い方法</b><br>'+paymentLabel(e)+(e.payment_method!=='online'&&(e.price>0||e.door)?'<p class="small">事前申込の場合も、イベント当日に受付で現金にてお支払いください。</p>':e.payment_method==='online'&&e.price>0?'<p class="small">オンライン決済は準備中です。</p>':'')+'</div>'+'<br>同伴上限 '+e.guests+'人 ／ 保険 '+esc(e.insurance)+bookingPanel(e)+'<div class="filters">'+act('share','共有','')+act('invite','友達を招待','')+act('ics','予定に追加','')+'</div>',photo(e)+'</div>')
 }
 const evURL=(e,invite)=>location.href.split(/[?#]/)[0]+'#event-'+e.id+(invite?'-invite':'');
 function download(name,type,body){
